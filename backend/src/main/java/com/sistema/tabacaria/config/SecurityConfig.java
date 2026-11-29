@@ -36,6 +36,7 @@ public class SecurityConfig {
         return http.build();
     }
 
+    // Usuários configurados pelas variáveis de ambiente do servidor
     @Bean
     public UserDetailsService userDetailsService(
             PasswordEncoder passwordEncoder,
