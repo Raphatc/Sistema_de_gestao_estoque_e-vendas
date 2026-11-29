@@ -40,7 +40,9 @@ pnpm-debug.log*
 .env
 .env.local
 .env*.local
-!.env.example
+.env.production
+.env*.production
+backend/.env.production
 !**/.env.example
 
 # vercel
