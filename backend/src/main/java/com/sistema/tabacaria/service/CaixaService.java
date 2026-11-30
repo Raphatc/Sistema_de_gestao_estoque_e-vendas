@@ -1,10 +1,13 @@
 package com.sistema.tabacaria.service;
 
 import com.sistema.tabacaria.model.Caixa;
+import com.sistema.tabacaria.model.Venda;
 import com.sistema.tabacaria.repository.CaixaRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -30,13 +33,17 @@ public class CaixaService {
      * Venda paga: entra dinheiro no caixa e abate a dívida (se houver).
      */
     @Transactional
-    public Caixa registrarPagamento(double valor) {
+    public Caixa registrarPagamento(Venda venda) {
+        double valor = nvl(venda.getFaturamento());
         if (valor <= 0) {
+            venda.setDividaAbatida(0.0);
             return getOrCreate();
         }
-        Caixa caixa = getOrCreate();
+        Caixa caixa = getForUpdate();
+        double abatimento = Math.min(Math.max(0.0, nvl(caixa.getDivida())), valor);
+        venda.setDividaAbatida(abatimento);
         caixa.setSaldo(nvl(caixa.getSaldo()) + valor);
-        caixa.setDivida(Math.max(0.0, nvl(caixa.getDivida()) - valor));
+        caixa.setDivida(Math.max(0.0, nvl(caixa.getDivida()) - abatimento));
         return repository.save(caixa);
     }
 
@@ -44,13 +51,22 @@ public class CaixaService {
      * Desfaz o efeito de uma venda paga no caixa.
      */
     @Transactional
-    public Caixa reverterPagamento(double valor) {
+    public Caixa reverterPagamento(Venda venda) {
+        double valor = nvl(venda.getFaturamento());
         if (valor <= 0) {
             return getOrCreate();
         }
-        Caixa caixa = getOrCreate();
+        Double abatimento = venda.getDividaAbatida();
+        if (abatimento == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Venda antiga sem histórico do abatimento. Concilie o caixa antes de estornar.");
+        }
+        if (!Double.isFinite(abatimento) || abatimento < 0 || abatimento > valor) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Histórico financeiro inconsistente.");
+        }
+        Caixa caixa = getForUpdate();
         caixa.setSaldo(Math.max(0.0, nvl(caixa.getSaldo()) - valor));
-        caixa.setDivida(nvl(caixa.getDivida()) + valor);
+        caixa.setDivida(nvl(caixa.getDivida()) + abatimento);
         return repository.save(caixa);
     }
 
@@ -60,7 +76,7 @@ public class CaixaService {
      */
     @Transactional
     public Caixa atualizar(Double novoSaldo, Double novoGasto, boolean recalcularDivida) {
-        Caixa caixa = getOrCreate();
+        Caixa caixa = getForUpdate();
         double saldoAnterior = nvl(caixa.getSaldo());
         double gastoAnterior = nvl(caixa.getGastoMercadoria());
         double saldo = novoSaldo != null ? novoSaldo : saldoAnterior;
@@ -81,5 +97,10 @@ public class CaixaService {
 
     private double nvl(Double v) {
         return v != null ? v : 0.0;
+    }
+
+    private Caixa getForUpdate() {
+        List<Caixa> caixas = repository.findAllForUpdate();
+        return caixas.isEmpty() ? getOrCreate() : caixas.get(0);
     }
 }

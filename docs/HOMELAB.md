@@ -10,7 +10,7 @@ para os ambientes antigos. O Nginx encaminha `/api/` ao Spring Boot.
 
 1. No frontend: `npm ci`; configurar `STATIC_EXPORT=true`,
    `NEXT_PUBLIC_API_URL=same-origin` e executar `npm run build`.
-2. No backend: `./mvnw -Dtest=SecurityConfigTest test` e
+2. No backend: `./mvnw -Dtest=SecurityConfigTest,CaixaServiceTest test` e
    `./mvnw -DskipTests package`, com Java 21.
 3. Os Dockerfiles em `deploy/` recebem o JAR e `frontend/out` prontos. Isso evita
    compilar Java/Next dentro do homelab. Os arquivos `.dockerignore` de cada
@@ -54,9 +54,28 @@ Manter os volumes antigos para reversão; não executar `down -v`.
 O sistema é administrativo e recebe `X-Robots-Tag: noindex, nofollow`.
 Isso não substitui autenticação. Não expor banco, Portainer ou SSH publicamente.
 
+## Correção do estorno
+
+Cada recebimento grava internamente quanto abateu da dívida em
+`vendas.divida_abatida`. O estorno devolve esse valor, em vez de criar dívida
+pelo valor total da venda. Venda, estoque e caixa passam a compartilhar a
+transação; alterações de caixa usam bloqueio pessimista.
+
+Em instalação existente, fazer backup e aplicar uma vez
+`backend/src/main/resources/db/manual/V001__sale_debt_effect.sql` antes de
+subir o novo backend. A coluna é aditiva e aceita nulo. Não preencher registros
+antigos com valores presumidos. Estornar um recebimento antigo sem histórico
+retorna HTTP 409 e exige conciliação; o JSON público permanece igual.
+Em rollback, preservar a coluna e seus dados. A versão anterior contém o bug
+de estorno e não deve receber operações financeiras sem correção.
+
+`python3 deploy/verify.py URL secrets/backend.env --crud` testa operações
+temporárias somente em loja vazia e caixa zerado, removendo os próprios
+registros ao final. Sem `--crud`, o comando é somente leitura.
+
 ## Verificação e limites
 
-Build estático Next.js, pacote Maven e três testes de configuração de segurança
+Build estático Next.js, pacote Maven e seis testes focados (segurança e estorno)
 passaram localmente. O comando de lint original não encontra o pacote ESLint
 porque seu arquivo de configuração está na raiz, fora do pacote frontend.
 Essa falha anterior não foi escondida nem foram desativadas regras para passar.
