@@ -1,0 +1,9 @@
+[Unit]
+Description=Green Tab - deploy de release validada no GitHub
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/guilherme/services/greentabacaria
+ExecStart=/usr/bin/python3 /home/guilherme/services/greentabacaria/automation/poll-release.py
+TimeoutStartSec=1800
+UMask=0077
