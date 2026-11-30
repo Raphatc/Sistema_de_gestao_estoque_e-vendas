@@ -165,3 +165,15 @@ O script identifica suas requisições por `GreenTab-Deployment-Smoke/1.0`;
 o agente padrão do urllib recebeu 403 na borda pública, enquanto o navegador
 e as requisições identificadas foram aceitos. Nenhuma proteção Cloudflare foi
 desativada.
+
+## Permissões dos arquivos estáticos
+
+A extração segura do pacote, sob `umask 077`, pode criar diretórios `0700`.
+O frontend precisa copiar a exportação com `--chown=101:101`, pois o Nginx
+executa sem root. Copiar esses diretórios como root impede carregar CSS/JS
+com HTTP 403, mesmo quando o HTML e a API respondem 200.
+
+O CI reproduz permissões restritas e exige que o container sirva todos os
+CSS e JavaScript referenciados. O smoke também verifica esses arquivos antes
+de aceitar a implantação. A verificação instalada em `automation/verify.py`
+no servidor deve acompanhar esse reforço; os dados do banco não são alterados.

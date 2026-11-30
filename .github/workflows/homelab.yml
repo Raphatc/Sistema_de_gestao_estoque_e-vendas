@@ -66,6 +66,28 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+      - name: Verificar CSS e JavaScript com Nginx sem privilégios
+        run: |
+          # Reproduce the restrictive permissions of safe extraction on the host.
+          chmod -R go-rwx frontend/out
+          trap 'docker rm -f greentab-static-ci >/dev/null 2>&1 || true; chmod -R a+rX frontend/out' EXIT
+          docker build -f deploy/Dockerfile.frontend -t greentab-static-ci .
+          docker run -d --name greentab-static-ci --read-only --tmpfs /tmp:size=16m,mode=1777 \
+            --add-host backend:127.0.0.1 -p 127.0.0.1:4180:8080 greentab-static-ci
+          curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:4180/health >/dev/null
+          python3 - <<'PY'
+          import re, urllib.request
+          base = 'http://127.0.0.1:4180'
+          html = urllib.request.urlopen(base).read().decode()
+          paths = set(re.findall(r'(?:href|src)="(/_next/static/[^"?]+\.(?:css|js))', html))
+          assert any(p.endswith('.css') for p in paths), 'Missing stylesheet'
+          for path in paths:
+              with urllib.request.urlopen(base + path) as response:
+                  expected = 'text/css' if path.endswith('.css') else 'javascript'
+                  assert expected in response.headers['Content-Type'], (path, response.headers['Content-Type'])
+                  assert len(response.read()) > 0, path
+          print('Unprivileged Nginx serves all referenced CSS and JavaScript.')
+          PY
       - name: Publicar pacote sem segredos
         env:
           GH_TOKEN: ${{ github.token }}

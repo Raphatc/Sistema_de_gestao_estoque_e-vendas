@@ -3,6 +3,7 @@ USER root
 RUN sed -i 's/worker_processes[[:space:]]*auto;/worker_processes 1;/' /etc/nginx/nginx.conf \
     && grep -Eq '^worker_processes[[:space:]]+1;' /etc/nginx/nginx.conf
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
-COPY frontend/out/ /usr/share/nginx/html/
+# Safe archive extraction can leave directories 0700. Nginx must own the assets.
+COPY --chown=101:101 frontend/out/ /usr/share/nginx/html/
 USER 101
 EXPOSE 8080

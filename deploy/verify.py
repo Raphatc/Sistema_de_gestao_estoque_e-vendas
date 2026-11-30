@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 import uuid
 import datetime
+import re
 
 base = sys.argv[1].rstrip('/')
 config = dict(line.split('=', 1) for line in pathlib.Path(sys.argv[2]).read_text().splitlines() if '=' in line)
@@ -37,6 +38,14 @@ for path in ['/api/pods', '/api/pods/vendas', '/api/caixa']:
 status, html = request('/')
 assert status == 200 and b'/_next/static/' in html and b'Iniciando' in html, ('original frontend bootstrap', status)
 print('Original frontend: 200')
+assets = set(re.findall(r'(?:href|src)="(/_next/static/[^"?]+\.(?:css|js))', html.decode()))
+assert any(path.endswith('.css') for path in assets), 'No stylesheet referenced by frontend.'
+for path in sorted(assets):
+    status, content = request(path)
+    assert status == 200 and len(content) > 0, ('static asset inaccessible', path, status)
+    if path.endswith('.css'):
+        assert b'<!DOCTYPE' not in content and b'@import "tailwindcss"' not in content, 'Stylesheet was not compiled.'
+print('Referenced CSS and JavaScript: 200')
 
 if '--crud' in sys.argv:
     def call(path, method='GET', payload=None, expected=200):
