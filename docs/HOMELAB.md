@@ -82,9 +82,66 @@ Essa falha anterior não foi escondida nem foram desativadas regras para passar.
 Os dois testes SpringBootTest originais dependem de MySQL e credenciais: não
 alegar suíte completa sem executá-los com o ambiente necessário.
 
-A conta GitHub disponível tem somente leitura no repositório original. Commits
-de implantação locais não equivalem a push no repositório do cliente. Deploy
-automático depende de acesso autorizado e configuração específica deste projeto.
+A conta GitHub `GuilhermeGms3` recebeu acesso de escrita e os commits foram
+enviados à `main` do repositório original em 30/11/2026.
+
+## Deploy automático
+
+Fluxo: push na `main` → GitHub Actions → testes com MySQL isolado → build Next
+estático → release `homelab-<SHA completo>` → servidor verifica a cada cinco
+minutos → backup → imagens Docker → atualização e smoke autenticado.
+
+O workflow `.github/workflows/homelab.yml` também permite execução manual pela
+aba Actions. As Actions estão fixadas por SHA e recebem somente `contents:write`
+no job que publica releases. Não há chave SSH, senha do servidor ou credenciais
+de produção no GitHub. As senhas declaradas no serviço MySQL do workflow servem
+apenas ao banco descartável do runner.
+
+O pacote público contém somente o JAR, a exportação estática e os arquivos
+explicitamente selecionados no workflow; não inclui `.env` nem dados do banco.
+O servidor baixa a release correspondente à revisão atual da `main`, verifica
+SHA-256 e recusa caminhos externos, links e arquivos inesperados no pacote.
+Uma release em rascunho não é implantada.
+
+`deploy/poll-release.py` fica instalado em
+`/home/guilherme/services/greentabacaria/automation/`. O timer de usuário
+`greentab-deploy.timer` executa `greentab-deploy.service`, com linger habilitado
+para funcionar sem sessão SSH. Não há porta adicional ou webhook público.
+O Compose instalado pelo operador permanece fixo: uma release não pode trocar
+suas portas, volumes ou caminhos de segredos por meio de um novo Compose.
+
+As imagens têm tags imutáveis por SHA e aliases `production`. No Portainer,
+manter `GREENTAB_RELEASE=production` e `GREENTAB_HTTP_PORT=4175`; o script usa
+os mesmos aliases. A revisão aplicada é gravada em `automation/deployed.sha`.
+O deploy atualiza apenas backend e frontend, preservando MySQL e seus volumes.
+O script de automação e o Compose precisam de atualização explícita do operador
+quando sua própria configuração mudar; não se substituem a cada release.
+
+Antes de atualizar há um dump privado em `backups/`. Se os serviços ou smoke
+falharem, são restauradas as imagens anteriores e a verificação é repetida.
+O banco nunca é restaurado automaticamente: alterações de schema futuras
+precisam ser compatíveis e revisadas. Commit com falha fica registrado em
+`automation/failed.sha`, evitando repetir a mesma atualização a cada ciclo.
+
+Comandos no servidor, como usuário `guilherme`:
+
+```sh
+systemctl --user list-timers greentab-deploy.timer
+journalctl --user -u greentab-deploy.service -n 60 --no-pager
+systemctl --user start greentab-deploy.service
+python3 automation/poll-release.py --retry
+systemctl --user disable --now greentab-deploy.timer
+```
+
+`--retry` repete uma revisão que falhou após corrigir sua causa. O arquivo de
+lock impede duas implantações simultâneas. Backups e imagens antigas precisam
+de acompanhamento de espaço e retenção conforme o uso real da loja.
+
+Validação da automação: Python 3.12+ e
+`python3 -m unittest discover -s deploy/tests -v` cobrem pacote válido, rejeição
+de caminhos/segredos/links e restauração das imagens após smoke malsucedido.
+O CI executa a suíte Maven completa com banco isolado; o lint legado continua
+com a limitação já descrita acima, sem desativação de regras.
 
 ## Implantação verificada em 30/11/2026
 
