@@ -1,0 +1,74 @@
+name: greentabacaria
+
+x-logs: &logs
+  driver: json-file
+  options: {max-size: 5m, max-file: "3"}
+
+services:
+  db:
+    image: mysql:8.4
+    env_file: ["${GREENTAB_SECRETS_DIR:-/data/greentab-config}/database.env"]
+    command: [--innodb-buffer-pool-size=64M, --max-connections=25, --performance-schema=OFF, --innodb-log-buffer-size=8M]
+    volumes: [mysql-data:/var/lib/mysql]
+    mem_limit: 512m
+    memswap_limit: 768m
+    restart: unless-stopped
+    logging: *logs
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h127.0.0.1 -u"$$MYSQL_USER" -Nse "SELECT 1" "$$MYSQL_DATABASE" >/dev/null']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  backend:
+    image: greentab-backend:${GREENTAB_RELEASE:?Informe a versão validada}
+    env_file: ["${GREENTAB_SECRETS_DIR:-/data/greentab-config}/backend.env"]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+UseSerialGC
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_TOMCAT_THREADS_MAX: "20"
+      SERVER_TOMCAT_THREADS_MIN_SPARE: "2"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "4"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 640m
+    memswap_limit: 896m
+    pids_limit: 128
+    restart: unless-stopped
+    logging: *logs
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, 'wget -q --server-response -O /dev/null http://127.0.0.1:8080/api/pods 2>&1 | grep -q "401"']
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  frontend:
+    image: greentab-frontend:${GREENTAB_RELEASE:?Informe a versão validada}
+    ports: ["100.102.45.127:${GREENTAB_HTTP_PORT:-4180}:8080"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    memswap_limit: 96m
+    pids_limit: 32
+    restart: unless-stopped
+    logging: *logs
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, 'wget -qO- http://127.0.0.1:8080/health | grep -q ok']
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mysql-data:

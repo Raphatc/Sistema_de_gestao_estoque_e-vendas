@@ -18,6 +18,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -42,18 +44,27 @@ public class SecurityConfig {
             PasswordEncoder passwordEncoder,
             @Value("${APP_USER_1_USERNAME}") String username1,
             @Value("${APP_USER_1_PASSWORD}") String password1,
-            @Value("${APP_USER_2_USERNAME}") String username2,
-            @Value("${APP_USER_2_PASSWORD}") String password2,
-            @Value("${APP_USER_3_USERNAME}") String username3,
-            @Value("${APP_USER_3_PASSWORD}") String password3) {
-        UserDetails user1 = createAdmin(username1, password1, passwordEncoder);
-        UserDetails user2 = createAdmin(username2, password2, passwordEncoder);
-        UserDetails user3 = createAdmin(username3, password3, passwordEncoder);
+            @Value("${APP_USER_2_USERNAME:}") String username2,
+            @Value("${APP_USER_2_PASSWORD:}") String password2,
+            @Value("${APP_USER_3_USERNAME:}") String username3,
+            @Value("${APP_USER_3_PASSWORD:}") String password3) {
+        List<UserDetails> users = new ArrayList<>();
+        users.add(createAdmin(username1, password1, passwordEncoder));
+        addOptionalAdmin(users, username2, password2, passwordEncoder);
+        addOptionalAdmin(users, username3, password3, passwordEncoder);
 
-        return new InMemoryUserDetailsManager(user1, user2, user3);
+        return new InMemoryUserDetailsManager(users);
+    }
+
+    private void addOptionalAdmin(List<UserDetails> users, String username, String password, PasswordEncoder encoder) {
+        if (username.isBlank() && password.isBlank()) return;
+        users.add(createAdmin(username, password, encoder));
     }
 
     private UserDetails createAdmin(String username, String password, PasswordEncoder passwordEncoder) {
+        if (username.isBlank() || password.isBlank()) {
+            throw new IllegalStateException("Cada usuário habilitado exige nome e senha no ambiente.");
+        }
         return User.builder()
                 .username(username)
                 .password(passwordEncoder.encode(password))
