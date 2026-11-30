@@ -6,7 +6,9 @@
 - Preserve original frontend pages, components and CSS. Only opt-in static deployment and same-origin API configuration were added.
 - Canonical operations: `docs/HOMELAB.md`; runtime: `compose.homelab.yaml`.
 - User explicitly authorized a fresh empty database on 2026-11-30.
-- Prepare isolated `greentabacaria` stack, validate on private port 4180, then replace the wrong app on existing private port 4175. Preserve old app volumes and all TSF services.
+- Deployed isolated `greentabacaria` stack after staging validation on port 4180. Production uses private port 4175 and https://greentabacaria.com.br (plus www). Portainer environment 3, managed stack 13. Old wrong-app frontend stopped; old volumes and TSF preserved.
 - HTTP Basic and BCrypt remain the original authentication mechanism. Primary admin required; additional original accounts optional. Secrets generated outside Git, never store them here.
-- Maven package, three focused security tests and static Next build passed. Existing lint has root/package resolution failure. Original context tests need database setup.
+- Maven package, six focused security/cash tests and static Next build passed. Real MySQL smoke passed product CRUD, stock, cash/credit payment and reversals at debt 0/10/100, then removed its temporary records. Public login and original screens verified. Existing lint has root/package resolution failure. Original context tests need database setup.
+- Cash fix records actual debt reduction internally per sale; reversal restores only that amount. Sale/stock/cash mutations are transactional. V001 manual additive migration applied after protected backup. Legacy paid sales without debt-effect history reject reversal with HTTP 409; never guess historical amounts.
+- Runtime images: greentab-backend:4dff149f2321 and greentab-frontend:4dff149f2321. Store delivered empty, cash zero. Secret files remain outside Git and protected in server and Portainer volumes.
 - GitHub access currently READ; never claim upstream push succeeded.

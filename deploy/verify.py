@@ -13,7 +13,7 @@ config = dict(line.split('=', 1) for line in pathlib.Path(sys.argv[2]).read_text
 token = base64.b64encode((config['APP_USER_1_USERNAME'] + ':' + config['APP_USER_1_PASSWORD']).encode()).decode()
 
 def request(path, authenticated=False, method='GET', payload=None):
-    headers = {'Origin': base}
+    headers = {'Origin': base, 'User-Agent': 'GreenTab-Deployment-Smoke/1.0'}
     if authenticated:
         headers['Authorization'] = 'Basic ' + token
     data = None

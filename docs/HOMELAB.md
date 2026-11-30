@@ -85,3 +85,26 @@ alegar suíte completa sem executá-los com o ambiente necessário.
 A conta GitHub disponível tem somente leitura no repositório original. Commits
 de implantação locais não equivalem a push no repositório do cliente. Deploy
 automático depende de acesso autorizado e configuração específica deste projeto.
+
+## Implantação verificada em 30/11/2026
+
+- Domínio: `https://greentabacaria.com.br`, também com `www`.
+- Portainer: ambiente 3, stack gerenciada `greentabacaria`, ID 13.
+- Imagens em execução: `greentab-backend:4dff149f2321` e
+  `greentab-frontend:4dff149f2321`, com MySQL 8.4; três serviços saudáveis.
+- Backup privado anterior à migração em
+  `/home/guilherme/services/greentabacaria/backups/before-cashfix.sql`.
+- Teste integrado real com MySQL: cadastro/edição/exclusão de produto,
+  ajuste de estoque, venda à vista, pagamento a prazo e estornos. Verificado
+  retorno ao caixa original para dívida inicial de R$ 0, R$ 10 e R$ 100.
+  Registros temporários removidos; loja vazia e caixa zerado.
+- Smoke público somente leitura: API sem credenciais responde 401;
+  produtos, vendas e caixa autenticados respondem 200; frontend responde 200.
+  Login e navegação conferidos no navegador, preservando telas originais.
+- A aplicação anterior foi parada sem excluir seus volumes. Serviços TSF
+  preservados durante esta troca.
+
+O script identifica suas requisições por `GreenTab-Deployment-Smoke/1.0`;
+o agente padrão do urllib recebeu 403 na borda pública, enquanto o navegador
+e as requisições identificadas foram aceitos. Nenhuma proteção Cloudflare foi
+desativada.
