@@ -1,0 +1,79 @@
+"""Read-only deployment smoke test. Does not print credentials or business rows."""
+import base64
+import json
+import pathlib
+import sys
+import urllib.error
+import urllib.request
+import uuid
+import datetime
+
+base = sys.argv[1].rstrip('/')
+config = dict(line.split('=', 1) for line in pathlib.Path(sys.argv[2]).read_text().splitlines() if '=' in line)
+token = base64.b64encode((config['APP_USER_1_USERNAME'] + ':' + config['APP_USER_1_PASSWORD']).encode()).decode()
+
+def request(path, authenticated=False, method='GET', payload=None):
+    headers = {'Origin': base}
+    if authenticated:
+        headers['Authorization'] = 'Basic ' + token
+    data = None
+    if payload is not None:
+        headers['Content-Type'] = 'application/json'
+        data = json.dumps(payload).encode()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(base + path, data=data, headers=headers, method=method), timeout=20) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+status, _ = request('/api/pods')
+assert status == 401, ('unauthenticated API', status)
+print('Unauthenticated API: 401')
+for path in ['/api/pods', '/api/pods/vendas', '/api/caixa']:
+    status, content = request(path, True)
+    assert status == 200, (path, status)
+    result = json.loads(content)
+    print(path, '200', ('rows=' + str(len(result))) if isinstance(result, list) else 'JSON object')
+status, html = request('/')
+assert status == 200 and b'Acesso Restrito' in html, ('original frontend', status)
+print('Original frontend: 200')
+
+if '--crud' in sys.argv:
+    def call(path, method='GET', payload=None, expected=200):
+        status, content = request(path, True, method, payload)
+        assert status == expected, (path, method, status)
+        return json.loads(content) if content and content[:1] in (b'{', b'[') else None
+
+    assert call('/api/pods') == [] and call('/api/pods/vendas') == [], 'CRUD smoke requires an empty, isolated deployment.'
+    initial_cash = call('/api/caixa')
+    marker = 'DEPLOY_TEST_' + uuid.uuid4().hex
+    product = call('/api/pods', 'POST', {'marca': marker, 'sabor': marker, 'estoque': 2,
+                                      'precoAtacado': 10, 'precoVarejo': 20})
+    product_path = '/api/pods/' + str(product['id'])
+    try:
+        product = call(product_path + '/precos?atacado=11&varejo=25', 'PUT')
+        assert product['precoVarejo'] == 25
+        assert call(product_path + '/ajustar-estoque?quantidade=3', 'PUT')['estoque'] == 3
+        assert call(product_path + '/vender', 'PUT')['estoque'] == 2
+        assert len(call('/api/pods/vendas')) == 1
+        assert call('/api/caixa') != initial_cash
+        assert call(product_path + '/desfazer-venda', 'PUT')['estoque'] == 3
+        assert call('/api/pods/vendas') == [] and call('/api/caixa') == initial_cash
+        due = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+        call(product_path + '/vender?tipoVenda=A_PRAZO&dataVencimento=' + due, 'PUT')
+        sales = call('/api/pods/vendas')
+        assert len(sales) == 1 and sales[0]['statusPagamento'] == 'A_PRAZO'
+        assert call('/api/caixa') == initial_cash
+        sale_path = '/api/pods/vendas/' + str(sales[0]['id'])
+        assert call(sale_path + '/pagar', 'PUT')['statusPagamento'] == 'PAGO'
+        call(sale_path, 'DELETE')
+        assert call('/api/caixa') == initial_cash
+        print('Product CRUD, stock, cash sale, credit payment and reversals: PASS')
+    finally:
+        for sale in call('/api/pods/vendas'):
+            if sale.get('marca') == marker and sale.get('sabor') == marker:
+                call('/api/pods/vendas/' + str(sale['id']), 'DELETE')
+        call(product_path, 'DELETE', expected=204)
+    assert call('/api/pods') == [] and call('/api/pods/vendas') == []
+    assert call('/api/caixa') == initial_cash
+    print('Temporary records removed; empty store and original cash balance preserved.')
