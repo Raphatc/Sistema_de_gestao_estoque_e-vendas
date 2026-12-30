@@ -188,6 +188,28 @@ systemctl --user start greentab-latency.service
 journalctl --user -u greentab-latency.service --since '1 hour ago' --no-pager
 ```
 
+### Alertas por WhatsApp
+
+O timer `greentab-alert@green.timer` do usuário da Pipeline usa a sonda
+autenticada já instalada e os logs do proxy. Dispara após duas sondas com
+falha ou tempo de API acima de três segundos e também sinaliza falhas em
+gravações do estoque. A configuração Nginx registra o tempo das gravações
+sem incluir URL, parâmetros ou corpo nessa linha. O alerta de gravação
+bem-sucedida com atraso depende dessa configuração estar em execução.
+
+No Proxmox, `greentab-alert@host.timer` avalia pressão de disco e taxa de
+movimentação de swap. Dispara após três leituras ruins consecutivas. O
+timer roda fora da VM e mantém o estado local caso o provedor fique
+indisponível. Cada sinal tem fila e intervalo mínimo de cinco minutos
+entre tentativas. Os timers apenas leem métricas e enviam avisos.
+
+Instale `check-alerts.py` em `~/.local/lib/greentab/`. Configure
+`GREEN_EVOLUTION_URL`, `GREEN_EVOLUTION_INSTANCE`, `GREEN_EVOLUTION_KEY`
+e `GREEN_ALERT_PHONE` em `~/.config/greentab/alerts.env` com acesso restrito.
+Use uma instância Evolution dedicada e o número confirmado do operador.
+Um recibo do provedor indica aceitação. A entrega deve ser conferida no
+WhatsApp no teste inicial.
+
 Se Nginx, API e outros serviços da VM ficarem lentos juntos, investigue
 também o host Proxmox. Em 30/12/2026, as duas VMs ativas tinham 13.048 MiB
 configurados num host com 7.835 MiB disponíveis ao Linux. Os processos QEMU

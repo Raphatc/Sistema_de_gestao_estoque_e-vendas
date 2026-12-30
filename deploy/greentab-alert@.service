@@ -1,0 +1,10 @@
+[Unit]
+Description=Alertas Green e Proxmox (%i)
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/greentab/alerts.env
+ExecStart=/usr/bin/python3 %h/.local/lib/greentab/check-alerts.py %i %h/.local/state/greentab/alerts-%i.json
+NoNewPrivileges=true
+TimeoutStartSec=58
+UMask=0077

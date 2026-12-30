@@ -1,0 +1,10 @@
+[Unit]
+Description=Verificação de alertas Green e Proxmox (%i)
+
+[Timer]
+OnBootSec=75s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
