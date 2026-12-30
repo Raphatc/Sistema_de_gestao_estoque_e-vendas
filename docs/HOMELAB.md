@@ -188,6 +188,21 @@ systemctl --user start greentab-latency.service
 journalctl --user -u greentab-latency.service --since '1 hour ago' --no-pager
 ```
 
+Se Nginx, API e outros serviços da VM ficarem lentos juntos, investigue
+também o host Proxmox. Em 30/12/2026, as duas VMs ativas tinham 13.048 MiB
+configurados num host com 7.835 MiB disponíveis ao Linux. Os processos QEMU
+tinham mais de 5 GiB no swap, que dividia o disco rotacional com as VMs.
+O Docker registrou timeouts de healthcheck em vários contêineres na mesma
+janela dos 504 da Green.
+
+O dimensionamento foi registrado no Proxmox em 5.120 MiB para a Pipeline
+(VM 101) e 1.536 MiB para a Edge Proxy (VM 103). A devolução de memória
+começou com as VMs em execução. A memória base ficou pendente para a
+próxima parada e partida programadas. Confirme a RAM efetiva pelo balloon,
+pois a alteração pode levar tempo sob pressão de disco. Compare `free -m`,
+`vmstat 1 5` e `/proc/pressure/{memory,io}` no host com o journal de latência
+da Green. Reavalie o orçamento de RAM antes de iniciar outra VM nesse host.
+
 O CI reproduz permissões restritas e exige que o container sirva todos os
 CSS e JavaScript referenciados. O smoke também verifica esses arquivos antes
 de aceitar a implantação. A verificação instalada em `automation/verify.py`
