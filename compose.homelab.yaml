@@ -10,6 +10,8 @@ services:
     env_file: ["${GREENTAB_SECRETS_DIR:-/data/greentab-config}/database.env"]
     command: [--innodb-buffer-pool-size=64M, --max-connections=25, --performance-schema=OFF, --innodb-log-buffer-size=8M]
     volumes: [mysql-data:/var/lib/mysql]
+    cpu_shares: 2048
+    mem_reservation: 128m
     mem_limit: 512m
     memswap_limit: 768m
     restart: unless-stopped
@@ -36,6 +38,8 @@ services:
     tmpfs: ["/tmp:size=32m,mode=1777"]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    cpu_shares: 2048
+    mem_reservation: 320m
     mem_limit: 640m
     memswap_limit: 896m
     pids_limit: 128

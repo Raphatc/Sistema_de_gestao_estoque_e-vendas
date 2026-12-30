@@ -21,8 +21,10 @@ para os ambientes antigos. O Nginx encaminha `/api/` ao Spring Boot.
 `compose.homelab.yaml` cria a stack independente `greentabacaria`, com Nginx,
 Spring Boot e MySQL 8.4. O banco não publica portas; a API só fica acessível
 pelo proxy. Limites iniciais: frontend 64 MiB, backend 640 MiB e MySQL 512 MiB.
-O Java tem heap máximo de 256 MiB; o MySQL usa buffer pool de 64 MiB e até
-25 conexões. Medir o uso real para ajustar sem alterar os outros serviços.
+O Java tem heap máximo de 256 MiB. O MySQL usa buffer pool de 64 MiB e até
+25 conexões. Backend e banco têm peso relativo de CPU de 2048, com reservas
+de memória de 320 MiB e 128 MiB, respectivamente. As reservas protegem parte
+do consumo sob pressão e os tetos de memória continuam os mesmos.
 
 O operador autorizou banco vazio. Hibernate mantém a criação/atualização de
 schema já estabelecida no projeto. Não importar dados de outros projetos.
