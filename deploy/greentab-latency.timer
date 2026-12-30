@@ -1,0 +1,10 @@
+[Unit]
+Description=Medir a Green Tab e a pressão de recursos da VM
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

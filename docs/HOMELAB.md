@@ -173,6 +173,19 @@ O frontend precisa copiar a exportação com `--chown=101:101`, pois o Nginx
 executa sem root. Copiar esses diretórios como root impede carregar CSS/JS
 com HTTP 403, mesmo quando o HTML e a API respondem 200.
 
+## Latência em produção
+
+O timer de usuário `greentab-latency.timer` mede `/health` do Nginx e uma leitura autenticada do estoque pelo endereço privado da VM a cada minuto. O journal registra o tempo de resposta, os códigos HTTP e a pressão de CPU, disco e memória nos últimos 10 segundos. O teste tem prazo de 5 segundos por rota e marca amostras a partir de 1,5 segundo como lentas.
+
+O script usa a credencial já instalada no servidor e registra somente métricas. Ele não grava no estoque nem reinicia os serviços. Instale `check-latency.py` em `~/services/greentabacaria/automation/` e as duas unidades `greentab-latency.*` em `~/.config/systemd/user/`. Depois execute:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now greentab-latency.timer
+systemctl --user start greentab-latency.service
+journalctl --user -u greentab-latency.service --since '1 hour ago' --no-pager
+```
+
 O CI reproduz permissões restritas e exige que o container sirva todos os
 CSS e JavaScript referenciados. O smoke também verifica esses arquivos antes
 de aceitar a implantação. A verificação instalada em `automation/verify.py`

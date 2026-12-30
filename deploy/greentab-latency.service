@@ -1,0 +1,10 @@
+[Unit]
+Description=Green Tab - latência do proxy e do estoque
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/services/greentabacaria
+ExecStart=/usr/bin/python3 %h/services/greentabacaria/automation/check-latency.py %h/services/greentabacaria/secrets/backend.env
+TimeoutStartSec=15s
+NoNewPrivileges=true
+UMask=0077
